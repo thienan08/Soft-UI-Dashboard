@@ -1,20 +1,20 @@
 variables:
-    prjpath: /prj/react-prj
+    #domain/project-registry/project-gitlab:tag_commit
+    DOCKER_IMAGE: ${REGISTRY_URL}/${REGISTRY_PROJECT}/${CI_PROJECT_NAME}:${CI_COMMIT_TAG}_${CI_COMMIT_SHORT_SHA}
+    DOCKER_CONTAINER: ${CI_PROJECT_NAME}
 stages: 
     - build
     - deploy
+    - showlog
 build :
     stage: build
     variables:
         GIT_STRATEGY: clone
+    before_script:
+        - docker login ${REGISTRY_URL} -u ${REGISTRY_USER} -p ${REGISTRY_PASSWD}
     script: 
-        - echo "REACT_APP_BACKEND_SERVER=$REACT_APP_BACKEND_SERVER" > .env
-        - cat .env
-        - npm install --legacy-peer-deps
-        - npm run build
-        - cat .env
-        - sudo cp -r .env $prjpath/
-        - sudo cp -r $CI_PROJECT_DIR/build/* $prjpath/build/
+        - docker build -t $DOCKER_IMAGE . 
+        - docker push $DOCKER_IMAGE
     tags: 
         - dev-server 
     only: 
@@ -24,10 +24,25 @@ deploy:
     stage: deploy
     variables:
         GIT_STRATEGY: none
-    when: manual
+
     script: 
-        - sudo systemctl restart nginx
+        - docker pull $DOCKER_IMAGE
+        - docker rm -f $DOCKER_CONTAINER
+        - docker  network create react-network || true 
+        - docker run -d --name $DOCKER_CONTAINER --network react-network -p 3000:80 $DOCKER_IMAGE
     tags: 
+        - dev-server
+    only:
+        - tags
+
+showlog: 
+    stage: showlog
+    variables:
+        GIT_STRATEGY: none
+    script:
+        - sleep 20
+        - docker logs $DOCKER_CONTAINER
+    tags:
         - dev-server
     only:
         - tags
