@@ -1,0 +1,33 @@
+variables:
+    prjpath: /prj/react-prj
+stages: 
+    - build
+    - deploy
+build :
+    stage: build
+    variables:
+        GIT_STRATEGY: clone
+    script: 
+        - echo "REACT_APP_BACKEND_SERVER=$REACT_APP_BACKEND_SERVER" > .env
+        - cat .env
+        - npm install --legacy-peer-deps
+        - npm run build
+        - cat .env
+        - sudo cp -r .env $prjpath/
+        - sudo cp -r $CI_PROJECT_DIR/build/* $prjpath/build/
+    tags: 
+        - dev-server 
+    only: 
+        - tags
+
+deploy: 
+    stage: deploy
+    variables:
+        GIT_STRATEGY: none
+    when: manual
+    script: 
+        - sudo systemctl restart nginx
+    tags: 
+        - dev-server
+    only:
+        - tags

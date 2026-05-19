@@ -1,0 +1,26 @@
+stages:
+    - build 
+    - deploy
+build:
+    stage: build
+    variables:
+        GIT_STRATEGY: clone
+    script:
+        - npm install
+        - npm run build
+    tags:
+        - dev-server 
+    only: 
+        - tags
+
+deploy:
+    stage: deploy
+    variables:
+       GIT_STRATEGY: none
+    script:
+        - sudo su react-user -c "cd /prj/react-be-prj/api-server-nodejs; npm run typeorm migration:run"
+        - sudo systemctl restart api-server
+    tags: 
+        - dev-server
+    only:
+        - tags
